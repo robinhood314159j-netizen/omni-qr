@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OmniQR — Anything in 1 QR Code</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      margin: 0; padding: 1.5rem; background: #0f172a; color: #f8fafc;
+    }
+    .container { max-width: 960px; margin: 0 auto; }
+    h1 { margin: 0 0 0.35rem; font-size: 1.9rem; }
+    .subtitle { color: #94a3b8; margin: 0 0 1.25rem; }
+    .banner {
+      background: #422006; border: 1px solid #a16207; color: #fde68a;
+      padding: 0.75rem 1rem; border-radius: 10px; margin-bottom: 1.25rem; font-size: 0.9rem;
+      display: none;
+    }
+    .banner a { color: #fff; font-weight: 600; }
+    .tabs { display: flex; gap: 0.5rem; margin-bottom: 1.25rem; }
+    .tab-btn {
+      background: #1e293b; color: #cbd5e1; border: 1px solid #334155;
+      padding: 0.65rem 1.1rem; border-radius: 10px; cursor: pointer; font-weight: 600;
+    }
+    .tab-btn.active { background: #2563eb; color: #fff; border-color: #2563eb; }
+    .grid { display: grid; grid-template-columns: 1.35fr 0.9fr; gap: 1.25rem; align-items: start; }
+    @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: #1e293b; border: 1px solid #334155;
+      border-radius: 14px; padding: 1.25rem;
+    }
+    label { display: block; font-size: 0.88rem; color: #cbd5e1; margin: 0.85rem 0 0.35rem; font-weight: 600; }
+    input[type="text"], input[type="url"], textarea {
+      width: 100%; background: #0f172a; color: #f8fafc;
+      border: 1px solid #334155; border-radius: 8px; padding: 0.65rem 0.8rem; font: inherit;
+    }
+    textarea { resize: vertical; min-height: 75px; }
+    .dropzone {
+      border: 2px dashed #475569; border-radius: 10px; padding: 1.25rem;
+      text-align: center; cursor: pointer; background: #0f172a; margin-top: 0.35rem;
+    }
+    .dropzone.dragover { border-color: #3b82f6; background: #172554; }
+    .list-item {
+      display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;
+      background: #0f172a; border: 1px solid #334155; border-radius: 8px;
+      padding: 0.5rem 0.75rem; margin-top: 0.45rem; font-size: 0.88rem;
+    }
+    .inline-row { display: flex; gap: 0.5rem; margin-top: 0.4rem; }
+    .btn {
+      background: #334155; color: #fff; border: none; border-radius: 8px;
+      padding: 0.6rem 1rem; cursor: pointer; font-weight: 600; font: inherit;
+    }
+    .btn.primary { background: #2563eb; width: 100%; margin-top: 1.15rem; padding: 0.8rem; font-size: 1rem; }
+    .btn.primary:hover { background: #1d4ed8; }
+    .btn.danger { background: #991b1b; padding: 0.3rem 0.6rem; font-size: 0.8rem; }
+    .qr-box { text-align: center; }
+    .qr-box img {
+      background: #fff; padding: 0.75rem; border-radius: 12px;
+      max-width: 250px; width: 100%; margin: 0.5rem auto 1rem; display: block;
+    }
+    .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: center; }
+    .actions a, .actions button { text-decoration: none; font-size: 0.88rem; }
+    .share-url {
+      word-break: break-all; font-size: 0.85rem; color: #93c5fd;
+      background: #0f172a; padding: 0.6rem; border-radius: 8px; margin-bottom: 0.85rem;
+    }
+    .error { color: #fca5a5; font-size: 0.9rem; margin-top: 0.75rem; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>OmniQR</h1>
+    <p class="subtitle">Put any image, URL, PDF, document, or note—or all of them together—into 1 QR code.</p>
+
+    <div id="localhostBanner" class="banner"></div>
+
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('bundle')">Universal Bundle (Files + Links + Notes)</button>
+      <button class="tab-btn" onclick="switchTab('direct')">Quick Direct QR (URL / Short Text)</button>
+    </div>
+
+    <div class="grid">
+      <!-- LEFT PANEL -->
+      <div class="card">
+        <!-- BUNDLE FORM -->
+        <div id="bundleTab">
+          <label>Bundle Title</label>
+          <input type="text" id="bundleTitle" placeholder="e.g., Event Kit, Resume & Portfolio, Product Info" />
+
+          <label>Description (optional)</label>
+          <textarea id="bundleDesc" placeholder="Short description shown at the top of the QR page..."></textarea>
+
+          <label>Files (Images, PDFs, Word/Excel/PPT, Audio/Video, ZIPs — up to 25 MB each)</label>
+          <div class="dropzone" id="dropzone">
+            Click to select files or drag & drop them here
+            <input type="file" id="fileInput" multiple class="hidden" />
+          </div>
+          <div id="fileList"></div>
+
+          <label>Add URLs / Links</label>
+          <div class="inline-row">
+            <input type="text" id="linkLabel" placeholder="Label (e.g., Website)" />
+            <input type="url" id="linkUrl" placeholder="https://example.com" />
+            <button type="button" class="btn" onclick="addLink()">Add</button>
+          </div>
+          <div id="linkList"></div>
+
+          <label>Add Text Notes</label>
+          <div class="inline-row">
+            <input type="text" id="noteHeading" placeholder="Heading (e.g., Wi-Fi Password)" />
+          </div>
+          <div class="inline-row">
+            <textarea id="noteText" placeholder="Write any text info..."></textarea>
+            <button type="button" class="btn" onclick="addNote()">Add</button>
+          </div>
+          <div id="noteList"></div>
+
+          <button class="btn primary" id="generateBundleBtn" onclick="createBundle()">Generate 1 QR Code</button>
+          <div id="bundleError" class="error"></div>
+        </div>
+
+        <!-- DIRECT FORM -->
+        <div id="directTab" class="hidden">
+          <label>Any URL or Short Text (stored directly inside the QR)</label>
+          <textarea id="directInput" placeholder="https://your-link.com or any short text..."></textarea>
+          <button class="btn primary" onclick="createDirectQr()">Generate Direct QR</button>
+          <div id="directError" class="error"></div>
+        </div>
+      </div>
+
+      <!-- RIGHT PANEL: QR PREVIEW -->
+      <div class="card qr-box">
+        <h3>Your QR Code</h3>
+        <div id="qrPlaceholder" style="color:#64748b; padding: 3rem 1rem;">
+          Add your content on the left and click Generate to get 1 scannable QR code.
+        </div>
+        <div id="qrResult" class="hidden">
+          <img id="qrImg" alt="Generated QR Code" />
+          <div id="shareUrlBox" class="share-url hidden"></div>
+          <div class="actions">
+            <a id="downloadPngBtn" class="btn" download="omni-qr.png">Download PNG</a>
+            <button type="button" class="btn" onclick="downloadSvg()">Download SVG</button>
+            <a id="openPreviewBtn" class="btn hidden" target="_blank">Open Page ↗</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let selectedFiles = [];
+    let links = [];
+    let notes = [];
+    let latestSvg = '';
+
+    // Check if running on localhost and offer LAN IP link for phone scanning
+    fetch('/api/info')
+      .then((r) => r.json())
+      .then((info) => {
+        if (
+          (location.hostname === 'localhost' || location.hostname === '127.0.0.1') &&
+          info.localIps?.length &&
+          !info.publicBaseUrl
+        ) {
+          const lanUrl = `http://${info.localIps[0]}:${info.port}`;
+          const banner = document.getElementById('localhostBanner');
+          banner.style.display = 'block';
+          banner.innerHTML = `You are on <b>localhost</b>. Phones cannot scan localhost links—open <a href="${lanUrl}">${lanUrl}</a> on this browser before generating QRs so your phone can scan them over Wi-Fi (or deploy online).`;
+        }
+      })
+      .catch(() => {});
+
+    function switchTab(tab) {
+      document.querySelectorAll('.tab-btn').forEach((b, idx) => {
+        b.classList.toggle('active', (tab === 'bundle' && idx === 0) || (tab === 'direct' && idx === 1));
+      });
+      document.getElementById('bundleTab').classList.toggle('hidden', tab !== 'bundle');
+      document.getElementById('directTab').classList.toggle('hidden', tab !== 'direct');
+    }
+
+    const dropzone = document.getElementById('dropzone');
+    const fileInput = document.getElementById('fileInput');
+    dropzone.addEventListener('click', () => fileInput.click());
+    dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('dragover'); });
+    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+    dropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropzone.classList.remove('dragover');
+      addFiles(e.dataTransfer.files);
+    });
+    fileInput.addEventListener('change', (e) => addFiles(e.target.files));
+
+    function addFiles(fileList) {
+      for (const f of fileList) selectedFiles.push(f);
+      renderLists();
+    }
+
+    function addLink() {
+      const label = document.getElementById('linkLabel').value.trim();
+      const url = document.getElementById('linkUrl').value.trim();
+      if (!url) return;
+      links.push({ label: label || url, url });
+      document.getElementById('linkLabel').value = '';
+      document.getElementById('linkUrl').value = '';
+      renderLists();
+    }
+
+    function addNote() {
+      const heading = document.getElementById('noteHeading').value.trim();
+      const text = document.getElementById('noteText').value.trim();
+      if (!text) return;
+      notes.push({ heading: heading || 'Note', text });
+      document.getElementById('noteHeading').value = '';
+      document.getElementById('noteText').value = '';
+      renderLists();
+    }
+
+    function renderLists() {
+      document.getElementById('fileList').innerHTML = selectedFiles
+        .map((f, i) => `<div class="list-item"><span>📎 ${escapeHtml(f.name)}</span><button class="btn danger" onclick="selectedFiles.splice(${i},1);renderLists()">Remove</button></div>`)
+        .join('');
+      document.getElementById('linkList').innerHTML = links
+        .map((l, i) => `<div class="list-item"><span>🔗 ${escapeHtml(l.label)} (${escapeHtml(l.url)})</span><button class="btn danger" onclick="links.splice(${i},1);renderLists()">Remove</button></div>`)
+        .join('');
+      document.getElementById('noteList').innerHTML = notes
+        .map((n, i) => `<div class="list-item"><span>📝 ${escapeHtml(n.heading)}</span><button class="btn danger" onclick="notes.splice(${i},1);renderLists()">Remove</button></div>`)
+        .join('');
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function showQr(dataUrl, svg, shareUrl = null) {
+      latestSvg = svg;
+      document.getElementById('qrPlaceholder').classList.add('hidden');
+      document.getElementById('qrResult').classList.remove('hidden');
+      document.getElementById('qrImg').src = dataUrl;
+      document.getElementById('downloadPngBtn').href = dataUrl;
+
+      const urlBox = document.getElementById('shareUrlBox');
+      const previewBtn = document.getElementById('openPreviewBtn');
+      if (shareUrl) {
+        urlBox.textContent = shareUrl;
+        urlBox.classList.remove('hidden');
+        previewBtn.href = shareUrl;
+        previewBtn.classList.remove('hidden');
+      } else {
+        urlBox.classList.add('hidden');
+        previewBtn.classList.add('hidden');
+      }
+    }
+
+    function downloadSvg() {
+      if (!latestSvg) return;
+      const blob = new Blob([latestSvg], { type: 'image/svg+xml' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'omni-qr.svg';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    async function createBundle() {
+      const errBox = document.getElementById('bundleError');
+      errBox.textContent = '';
+      const btn = document.getElementById('generateBundleBtn');
+      btn.disabled = true;
+      btn.textContent = 'Generating...';
+
+      try {
+        const fd = new FormData();
+        fd.append('title', document.getElementById('bundleTitle').value);
+        fd.append('description', document.getElementById('bundleDesc').value);
+        fd.append('links', JSON.stringify(links));
+        fd.append('notes', JSON.stringify(notes));
+        for (const f of selectedFiles) fd.append('files', f);
+
+        const res = await fetch('/api/bundles', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Error creating bundle');
+        showQr(data.qrDataUrl, data.qrSvg, data.shareUrl);
+      } catch (e) {
+        errBox.textContent = e.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Generate 1 QR Code';
+      }
+    }
+
+    async function createDirectQr() {
+      const errBox = document.getElementById('directError');
+      errBox.textContent = '';
+      try {
+        const content = document.getElementById('directInput').value;
+        const res = await fetch('/api/qr-direct', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ content }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Error generating QR');
+        showQr(data.qrDataUrl, data.qrSvg, null);
+      } catch (e) {
+        errBox.textContent = e.message;
+      }
+    }
+  </script>
+</body>
+</html>
